@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sinner 14: Omega - H2M & EDin</title>
+    <style>
+        :root { 
+            --red: #ff0000; 
+            --gold: #ffd700; 
+            --ui: rgba(10, 10, 15, 0.98); 
+            --player-sprite: #fff;
+        }
+        
+        body, html { 
+            margin: 0; padding: 0; 
+            background: #000; color: #fff; 
+            font-family: 'Courier New', monospace; 
+            overflow: hidden; 
+            touch-action: none; /* Crucial for mobile joystick */
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        
+        #game-stage { 
+            position: relative; 
+            width: 100vw; height: 100vh; 
+            background: radial-gradient(circle, #200 0%, #000 100%); 
+            overflow: hidden; 
+        }
+        
+        /* --- THE CHARACTER (AVATAR) --- */
+        .entity { position: absolute; pointer-events: none; z-index: 10; will-change: transform; }
+        
+        #player { 
+            width: 40px; height: 60px; 
+            background: var(--player-sprite); 
+            border: 4px solid var(--red); 
+            box-shadow: 0 0 20px var(--red); 
+            border-radius: 4px;
+            transform: translate(-50%, -50%); /* Center on spawn */
+        }
+        
+        /* Chara's specific details */
+        #player::after {
+            content: ''; position: absolute; top: 15px; left: 8px;
+            width: 24px; height: 4px; background: var(--red); /* Red stripe */
+        }
+
+        /* --- THE BOSS --- */
+        .boss { 
+            width: 100px; height: 150px; 
+            background: #111; 
+            border: 4px solid var(--gold); 
+            box-shadow: 0 0 40px var(--gold); 
+        }
+        
+        /* --- MOBILE TOUCH CONTROLS (JOYSTICK) --- */
+        #joystick-container { 
+            position: absolute; 
+            bottom: 10vh; /* Responsive positioning */
+            left: 10vw; 
+            width: 100px; height: 100px; 
+            background: rgba(255,255,255,0.08); 
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 50%; 
+            z-index: 100; 
+            display: flex; align-items: center; justify-content: center;
+        }
+        
+        #joystick-stick { 
+            width: 40px; height: 40px; 
+            background: rgba(255,0,0,0.7); 
+            border: 2px solid #fff;
+            border-radius: 50%; 
+            box-shadow: 0 0 15px var(--red); 
+            transition: transform 0.1s ease-out;
+        }
+
+        /* --- HEART REGENERATION --- */
+        .heart { 
+            position: absolute; width: 20px; height: 20px; 
+            background: #ff4757; transform: rotate(45deg); 
+            animation: pulse 0.6s infinite alternate; 
+            z-index: 5;
+        }
+        .heart::before, .heart::after { 
+            content: ''; position: absolute; width: 20px; height: 20px; 
+            background: #ff4757; border-radius: 50%; 
+        }
+        .heart::before { left: -10px; } .heart::after { top: -10px; }
+
+        @keyframes pulse { from { transform: rotate(45deg) scale(1); } to { transform: rotate(45deg) scale(1.2); } }
+
+        /* --- MOBILE HUD --- */
+        #hud { 
+            position: absolute; top: 0; left: 0; width: 100%;
+            z-index: 100; background: var(--ui); 
+            padding: 10px 0; border-bottom: 2px solid var(--red); 
+            text-align: center; font-size: 14px;
+        }
+        .hud-stat { display: inline-block; margin: 0 10px; }
+        .bar { width: 100px; height: 8px; background: #333; display: inline-block; vertical-align: middle; border: 1px solid #555; }
+        #hp-fill { height: 100%; width: 100%; background: #2ecc71; transition: 0.3s; }
+        #det-fill { height: 100%; width: 0%; background: var(--red); transition: 0.1s; }
+
+        /* Menu Overlay */
+        .menu-overlay { 
+            position: fixed; inset: 0; background: rgba(0,0,0,0.95); 
+            display: flex; flex-direction: column; align-items: center; 
+            justify-content: center; z-index: 1000; text-align: center;
+        }
+        button { 
+            background: none; border: 2px solid var(--gold); color: var(--gold); 
+            padding: 15px 40px; margin: 10px; cursor: pointer; font-size: 1.2rem; 
+            width: 80%; max-width: 300px;
+        }
+        button:hover { background: var(--gold); color: #000; }
+    </style>
+</head>
+<body>
+
+<div id="menu" class="menu-overlay">
+    <h1 style="color:var(--red); margin-bottom: 0;">TERMINAL OF REGRET</h1>
+    <p style="color:var(--gold); font-size: 12px; letter-spacing: 2px; margin-top: 5px;">H2M & EDin PRESENTS</p>
+    <p style="font-size: 14px; margin: 20px 0;">SINNER 14 - CHARA</p>
+    <button onclick="startGame('level')">LEVEL UP MODE</button>
+    <button onclick="startGame('survival')">SURVIVAL MODE</button>
+</div>
+
+<div id="game-stage">
+    <div id="hud">
+        <div class="hud-stat">HP <div class="bar"><div id="hp-fill"></div></div></div>
+        <div class="hud-stat">LVL <span id="level-tag">1</span></div>
+        <div class="hud-stat">DET <div class="bar"><div id="det-fill"></div></div></div>
+    </div>
+
+    <!-- Character Avatar -->
+    <div id="player" class="entity"></div>
+    
+    <!-- Boss -->
+    <div id="boss" class="entity boss" style="display:none"></div>
+    
+    <!-- Touch Joystick -->
+    <div id="joystick-container">
+        <div id="joystick-stick"></div>
+    </div>
+</div>
+
+<script>
+    // Game State
+    const state = {
+        running: false,
+        mode: 'level',
+        level: 1,
+        hp: 100,
+        det: 0,
+        playerPos: { x: window.innerWidth/2, y: window.innerHeight/2 + 100 },
+        bossPos: { x: window.innerWidth/2, y: 150 },
+        bossActive: false,
+        joystick: { active: false, startX: 0, startY: 0, moveX: 0, moveY: 0 }
+    };
+
+    const playerEl = document.getElementById('player');
+    const bossEl = document.getElementById('boss');
+    const container = document.getElementById('joystick-container');
+    const stick = document.getElementById('joystick-stick');
+
+    // --- MOBILE TOUCH EVENTS (Joystick) ---
+    container.addEventListener('touchstart', (e) => {
+        state.joystick.active = true;
+        const touch = e.touches[0];
+        const rect = container.getBoundingClientRect();
+        state.joystick.startX = rect.left + rect.width / 2;
+        state.joystick.startY = rect.top + rect.height / 2;
+        e.preventDefault();
+    }, { passive: false });
+
+    window.addEventListener('touchmove', (e) => {
+        if (!state.joystick.active) return;
+        const touch = e.touches[0];
+        
+        const dx = touch.clientX - state.joystick.startX;
+        const dy = touch.clientY - state.joystick.startY;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        const maxDist = 40; // Matching CSS size constraints
+
+        const normalizedDist = Math.min(dist, maxDist);
+        const angle = Math.atan2(dy, dx);
+        
+        state.joystick.moveX = Math.cos(angle) * (normalizedDist / maxDist);
+        state.joystick.moveY = Math.sin(angle) * (normalizedDist / maxDist);
+        
+        // Visual feedback for stick
+        const visualX = Math.cos(angle) * normalizedDist;
+        const visualY = Math.sin(angle) * normalizedDist;
+        stick.style.transform = `translate(${visualX}px, ${visualY}px)`;
+        e.preventDefault();
+    }, { passive: false });
+
+    window.addEventListener('touchend', () => {
+        state.joystick.active = false;
+        state.joystick.moveX = 0;
+        state.joystick.moveY = 0;
+        stick.style.transform = `translate(0px, 0px)`;
+    });
+
+    // --- GAME LOGIC ---
+    function startGame(mode) {
+        state.mode = mode;
+        state.running = true;
+        document.getElementById('menu').style.display = 'none';
+        spawnBoss();
+        requestAnimationFrame(gameLoop);
+        if(mode === 'survival') setInterval(spawnHeart, 4000);
+    }
+
+    function spawnBoss() {
+        state.bossActive = true;
+        bossEl.style.display = 'block';
+        // Spawn boss away from player
+        state.bossPos.x = state.playerPos.x > window.innerWidth/2 ? 100 : window.innerWidth - 150;
+        state.bossPos.y = 150;
+    }
+
+    function spawnHeart() {
+        if(!state.running) return;
+        const h = document.createElement('div');
+        h.className = 'heart';
+        h.style.left = Math.random() * (window.innerWidth - 50) + 25 + 'px';
+        h.style.top = Math.random() * (window.innerHeight - 150) + 100 + 'px';
+        document.getElementById('game-stage').appendChild(h);
+        
+        setTimeout(() => { if(h.parentNode) h.remove(); }, 7000);
+    }
+
+    function gameLoop() {
+        if(!state.running) return;
+
+        // Move Player (Speed optimized for mobile touch)
+        const playerSpeed = 7;
+        state.playerPos.x += state.joystick.moveX * playerSpeed;
+        state.playerPos.y += state.joystick.moveY * playerSpeed;
+        
+        // Moblie Screen Bounds Collision
+        state.playerPos.x = Math.max(20, Math.min(window.innerWidth - 20, state.playerPos.x));
+        state.playerPos.y = Math.max(80, Math.min(window.innerHeight - 40, state.playerPos.y));
+        
+        // Apply Transform (will-change optimized)
+        playerEl.style.transform = `translate3d(${state.playerPos.x}px, ${state.playerPos.y}px, 0) translate(-50%, -50%)`;
+
+        // Boss AI (Simple tracking)
+        if(state.bossActive) {
+            const dx = state.playerPos.x - state.bossPos.x;
+            const dy = state.playerPos.y - state.bossPos.y;
+            // Boss speed increases with level
+            const bossSpeed = 0.01 + (state.level * 0.002);
+            state.bossPos.x += dx * bossSpeed;
+            state.bossPos.y += dy * bossSpeed;
+            bossEl.style.transform = `translate3d(${state.bossPos.x}px, ${state.bossPos.y}px, 0) translate(-50%, -50%)`;
+
+            // Simple Collision Detection
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            if(dist < 50) {
+                state.hp -= 0.4; // Damage over time
+                state.det += 0.3; // Gain determination while "Clashing"
+            }
+        }
+
+        // Collect Hearts (Touch/Collision)
+        document.querySelectorAll('.heart').forEach(h => {
+            const hRect = h.getBoundingClientRect();
+            // Basic proximity check
+            const pDx = hRect.left - state.playerPos.x;
+            const pDy = hRect.top - state.playerPos.y;
+            if(Math.sqrt(pDx*pDx + pDy*pDy) < 40) {
+                state.hp = Math.min(100, state.hp + 20);
+                h.remove();
+            }
+        });
+
+        updateUI();
+        
+        if(state.hp > 0) {
+            requestAnimationFrame(gameLoop);
+        } else {
+            state.running = false;
+            alert("DETERMINATION EXHAUSTED.\nResetting Timeline...");
+            location.reload();
+        }
+    }
+
+    function updateUI() {
+        document.getElementById('hp-fill').style.width = state.hp + '%';
+        document.getElementById('det-fill').style.width = Math.min(100, state.det) + '%';
+        
+        if(state.det >= 100) {
+            state.det = 0;
+            state.level++;
+            document.getElementById('level-tag').innerText = state.level;
+            // Level Up effect
+            document.body.style.animation = "glitch 0.2s 2";
+            setTimeout(()=> document.body.style.animation = "", 200);
+            
+            if(state.mode === 'level') spawnBoss(); // New, faster boss
+        }
+    }
+</script>
+</body>
+</html>
